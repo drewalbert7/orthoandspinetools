@@ -54,8 +54,6 @@ export function formatPostShareHeadline(post: Post): string {
   return `${withComm} | ${SEO_DEFAULTS.siteName}`;
 }
 
-const IMAGE_EXT_IN_URL = /\.(jpe?g|png|gif|webp|avif|bmp|heic)(\?|#|$)/i;
-
 function extractCloudinaryPublicIdPath(url: string): string | null {
   const parts = url.trim().split(/\/image\/upload\//i);
   if (parts.length < 2) return null;
@@ -113,25 +111,6 @@ export function preferredOgDeliveryUrl(url: string): string {
   return u;
 }
 
-export function isOgSizedShareImage(url: string): boolean {
-  return /c_fill,w_1200,h_630/i.test(url) || /w=1200,h=630/i.test(url);
-}
-
-function urlLooksLikeRasterImage(url: string): boolean {
-  const lower = url.toLowerCase();
-  if (/\/image\/upload\//i.test(lower)) return true;
-  if (lower.includes('imagedelivery.net')) return true;
-  return IMAGE_EXT_IN_URL.test(lower);
-}
-
-function resolveAttachmentMediaUrl(url: string | undefined | null): string | undefined {
-  if (!url) return undefined;
-  const u = url.trim();
-  if (/^https?:\/\//i.test(u)) return preferredCloudinaryOgDeliveryUrl(u);
-  if (u.startsWith('/')) return preferredCloudinaryOgDeliveryUrl(`${getSiteOrigin()}${u}`);
-  return undefined;
-}
-
 /** Open Graph / meta description tuned for link preview cards (≤155 chars). */
 export function postDescription(post: Post): string {
   const excerpt = post.content ? stripToPlainText(post.content, 155) : '';
@@ -140,29 +119,9 @@ export function postDescription(post: Post): string {
   return `${lead.slice(0, 152).trimEnd()}…`;
 }
 
-export function postOgImage(post: Post): string | undefined {
-  const atts = post.attachments ?? [];
-  for (const a of atts) {
-    const mime = (a.mimeType || '').toLowerCase();
-    const raw = a.cloudinaryUrl || a.path || a.thumbnailUrl || a.optimizedUrl;
-    const url = resolveAttachmentMediaUrl(raw);
-    if (!url) continue;
-    if (mime.startsWith('image/') || (!mime.startsWith('video/') && urlLooksLikeRasterImage(url))) {
-      return url;
-    }
-  }
-  for (const a of atts) {
-    const mime = (a.mimeType || '').toLowerCase();
-    if (!mime.startsWith('video/')) continue;
-    const url = resolveAttachmentMediaUrl(a.thumbnailUrl || a.cloudinaryUrl || a.path);
-    if (url) return url;
-  }
-  return undefined;
-}
-
-/** Absolute URL for default share image (1200x630 OG image). */
+/** Absolute URL for the static fallback share image (1200x630). */
 export function defaultShareOgImageUrl(): string {
-  return absoluteUrl('/og-image.png');
+  return absoluteUrl('/og/default.png');
 }
 
 export function buildPostJsonLd(post: Post): Record<string, unknown> {
@@ -182,7 +141,6 @@ export function buildPostJsonLd(post: Post): Record<string, unknown> {
       ?.map((t) => t?.tag?.name)
       .filter(Boolean)
       .join(', ') || undefined;
-  const image = postOgImage(post);
 
   const graph: Record<string, unknown>[] = [
     {
@@ -246,7 +204,6 @@ export function buildPostJsonLd(post: Post): Record<string, unknown> {
         userInteractionCount: post._count?.comments ?? 0,
       },
       ...(keywords ? { keywords } : {}),
-      ...(image ? { image: { '@type': 'ImageObject', url: image } } : {}),
       publisher: {
         '@type': 'Organization',
         name: SEO_DEFAULTS.siteName,

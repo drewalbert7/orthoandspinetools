@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiService } from '../services/apiService';
 import { DocumentMeta } from '../components/DocumentMeta';
+import { shareCardProps } from '../lib/ogCards';
 import { buildHomeJsonLd, SEO_DEFAULTS } from '../lib/seo';
 import { useAuth } from '../contexts/AuthContext';
 import FeedPostCard from '../components/FeedPostCard';
@@ -38,6 +39,7 @@ const Home: React.FC = () => {
         description={SEO_DEFAULTS.description}
         canonicalPath="/"
         jsonLd={homeJsonLd}
+        {...shareCardProps('home')}
       />
       <div className="space-y-2 p-2 sm:p-4">
         {(isLoading || feedFallbackLoading) ? (

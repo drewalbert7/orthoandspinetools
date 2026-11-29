@@ -6,6 +6,7 @@ import FeedPostCard from '../components/FeedPostCard';
 import { useAuth } from '../contexts/AuthContext';
 import { CASE_TOPIC_DISPLAY_NAME } from '../lib/topicTags';
 import { DocumentMeta } from '../components/DocumentMeta';
+import { shareCardProps } from '../lib/ogCards';
 import { buildHubCollectionJsonLd } from '../lib/seo';
 
 type SortOption = 'best' | 'hot' | 'newest' | 'top' | 'rising';
@@ -69,6 +70,7 @@ const Cases: React.FC = () => {
         description={`Case studies and surgical cases tagged ${CASE_TOPIC_DISPLAY_NAME}. Orthopedic and spine discussions on OrthoAndSpineTools.`}
         canonicalPath="/cases"
         jsonLd={hubJsonLd}
+        {...shareCardProps('cases')}
       />
       <div className="bg-white border border-gray-200 p-3 sm:p-4 mb-4">
         <div className="flex flex-col gap-3 sm:gap-4">

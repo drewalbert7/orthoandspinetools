@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { DocumentMeta } from '../components/DocumentMeta';
+import { shareCardProps } from '../lib/ogCards';
 
 const ImplantMethodology: React.FC = () => {
   return (
@@ -8,6 +9,7 @@ const ImplantMethodology: React.FC = () => {
         title="Directory Score Methodology"
         description="How OrthoAndSpineTools calculates the Directory Score for implants: listing completeness, surgeon discussion, and the Reported safety signal (FDA MAUDE)."
         canonicalPath="/implants/methodology"
+        {...shareCardProps('methodology')}
       />
 
       <div className="mb-3 flex min-w-0 items-center gap-2 text-sm">

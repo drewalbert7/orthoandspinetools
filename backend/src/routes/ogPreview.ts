@@ -52,10 +52,16 @@ router.get(
             username: true,
           },
         },
+        type: true,
         community: {
           select: {
             name: true,
             slug: true,
+          },
+        },
+        tags: {
+          select: {
+            tag: { select: { name: true } },
           },
         },
         attachments: {
@@ -89,6 +95,8 @@ router.get(
       updatedAt: post.updatedAt,
       author: post.author,
       community: post.community,
+      type: post.type,
+      tagNames: post.tags.map((row) => row.tag.name).filter(Boolean),
       attachments: post.attachments,
     };
 

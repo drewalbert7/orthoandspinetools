@@ -5,6 +5,7 @@ import { apiService } from '../services/apiService';
 import FeedPostCard from '../components/FeedPostCard';
 import { useAuth } from '../contexts/AuthContext';
 import { DocumentMeta } from '../components/DocumentMeta';
+import { shareCardProps } from '../lib/ogCards';
 import { buildHubCollectionJsonLd } from '../lib/seo';
 
 import { STARTUP_TAG_MATCH } from '../lib/startupPost';
@@ -71,6 +72,7 @@ const Startups: React.FC = () => {
         description="Orthopedic and spine startup launches and product discussions across OrthoAndSpineTools communities."
         canonicalPath="/startups"
         jsonLd={hubJsonLd}
+        {...shareCardProps('startups')}
       />
       <div className="bg-white border border-gray-200 p-3 sm:p-4 mb-4">
         <div className="flex flex-col gap-3 sm:gap-4">

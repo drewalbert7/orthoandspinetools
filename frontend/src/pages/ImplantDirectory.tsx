@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { BadgeCheck, Bone, ChevronsUpDown, Image as ImageIcon, Search } from 'lucide-react';
 import { DocumentMeta } from '../components/DocumentMeta';
+import { shareCardProps } from '../lib/ogCards';
 import { AiRatingBadge } from '../components/implant/AiRatingBadge';
 import { TechniqueGuideLink } from '../components/implant/TechniqueGuideLink';
 import { isTechniqueGuidePdfUrl } from '../lib/techniqueGuide';
@@ -220,6 +221,7 @@ const ImplantDirectory: React.FC = () => {
         description="Browse orthopedic implants across all subspecialties with proprietary Directory Scores, surgical technique PDFs when available, product photos, MAUDE signals, and discussion."
         canonicalPath="/implants"
         jsonLd={hubJsonLd}
+        {...shareCardProps('implants')}
       />
 
       <div className="mb-3">

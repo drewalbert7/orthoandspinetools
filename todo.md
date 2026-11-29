@@ -71,6 +71,7 @@ See `AGENTS.md` and `.cursor/rules/analytics-durability.mdc` for full details. K
 
 | PR | Description | Status |
 |----|-------------|--------|
+| OG share cards | Branded static 1200x630 cards for link previews (home, cases, biologics, startups, implant directory and profile, communities, posts, MAUDE, methodology). Crawlers that do not run JS already get HTML from nginx to `/api/og/...`; this adds the right image and the missing `twitter:image:alt`. Uploads, radiographs, banners, and profile photos are not used as the card image. `twitter:site` is unset (site brand is OrthoAndSpineTools, not a personal account). One nginx addition: `/implants/methodology` now uses the same crawler rewrite as the other hubs. Not merged, not deployed. | Open |
 | [#7](https://github.com/drewalbert7/orthoandspinetools/pull/7) | Implant catalog staging tables and openFDA importer | Draft, awaiting review |
 | [#9](https://github.com/drewalbert7/orthoandspinetools/pull/9) | Restructure todo.md + check-gated deploy with rollback | In progress |
 | [#14](https://github.com/drewalbert7/orthoandspinetools/pull/14) | Implant detail FDA record panel (openFDA-verified only), MAUDE score fix (Insufficient data instead of 10.0; same brand key and 12-month window as the snapshot), case-insensitive name sort, title and 390px sort label fixes. Data migration `20261017210000_implant_fda_verified_and_title_fixes` must be applied by hand, then recompute scores. Also: Reported safety signal (FDA MAUDE) redesign `ost-safety-v1` / `ost-dir-v3` (severity-weighted, product-code baseline, Bayesian shrinkage, recalls by class, confidence label, cited openFDA URLs; docs/implant-safety-signal.md), openFDA keyless fallback, and deploy.sh disk check (stop below 5G free) plus `docker builder prune -f` after a passing deploy | Open, not merged or deployed |
@@ -166,6 +167,7 @@ See `AGENTS.md` and `.cursor/rules/analytics-durability.mdc` for full details. K
 | **Safety signal needs a recompute** | Stored v2 MAUDE numbers have no evidence block, so the API shows them as Insufficient data until the admin recompute runs on prod with the new code |
 | **Seeded FDA numbers were wrong** | Migration 20261016030000 wrote K073633 (a Stryker microdebrider) for Solera, K122752 (a drug screen dipstick) for INFINITY and P050010 (ProDisc-L) for prodisc C. Check every FDA number against api.fda.gov before writing it; blank beats a guess |
 | **sharp 0.35 needs Node 20.9+** | sharp 0.35.5 does not load on Node 18. `backend/Dockerfile` (backend and bot-analytics) is `node:20-alpine`. Do not move that image back to `node:18-alpine` or authenticated image optimization will fail at startup. |
+| **OG card pngs are cached for a year** | `nginx.conf` marks png responses `Cache-Control: public, immutable` with `expires 1y`. Replace a card by shipping a new URL (`scripts/generate-og-cards.mjs`), not by overwriting the same path. Do not put case photos, radiographs, or other uploads on `og:image`. |
 
 ---
 

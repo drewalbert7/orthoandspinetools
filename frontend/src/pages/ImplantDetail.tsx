@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { DocumentMeta } from '../components/DocumentMeta';
+import { shareCardProps } from '../lib/ogCards';
 import { AiRatingBadge } from '../components/implant/AiRatingBadge';
 import ImplantCommentSection from '../components/implant/ImplantCommentSection';
 import { ImplantMediaGallery } from '../components/implant/ImplantMediaGallery';
@@ -13,11 +14,7 @@ import { ImplantScoreBreakdown } from '../components/implant/ImplantScoreBreakdo
 import { useAuth } from '../contexts/AuthContext';
 import { isMeaningfulDirectoryNote } from '../lib/implantNotes';
 import { IMPLANT_SPECIALTIES, specialtyLabel } from '../lib/implantSpecialties';
-import {
-  absoluteUrl,
-  isOgSizedShareImage,
-  preferredOgDeliveryUrl,
-} from '../lib/seo';
+import { absoluteUrl, preferredOgDeliveryUrl } from '../lib/seo';
 import { apiService } from '../services/apiService';
 
 const ImplantDetail: React.FC = () => {
@@ -100,7 +97,7 @@ const ImplantDetail: React.FC = () => {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const shareImage = useMemo(() => {
+  const productShareUrl = useMemo(() => {
     if (!data) return null;
     const product =
       data.images?.find((i) => i.kind === 'product') ||
@@ -143,7 +140,7 @@ const ImplantDetail: React.FC = () => {
           manufacturer: data.company
             ? { '@type': 'Organization', name: data.company }
             : undefined,
-          image: shareImage || undefined,
+          image: productShareUrl || undefined,
           url: `${origin}/implants/${data.slug}`,
           sameAs: [`${origin}/implants/${data.slug}.md`],
         },
@@ -172,7 +169,7 @@ const ImplantDetail: React.FC = () => {
         },
       ],
     };
-  }, [data, shareImage]);
+  }, [data, productShareUrl]);
 
   if (isLoading) {
     return (
@@ -218,10 +215,6 @@ const ImplantDetail: React.FC = () => {
   const showCaveats = isMeaningfulDirectoryNote(data.contraindications);
   const imageCount = data.images?.length || 0;
   const commentCount = data.commentCount ?? data.comments?.length ?? 0;
-  const shareDims =
-    shareImage && isOgSizedShareImage(shareImage)
-      ? { width: 1200, height: 630 }
-      : null;
 
   return (
     <div className="mx-auto min-w-0 max-w-4xl px-3 pb-8 sm:px-4">
@@ -229,11 +222,10 @@ const ImplantDetail: React.FC = () => {
         title={pageTitle}
         description={pageDescription}
         canonicalPath={`/implants/${data.slug}`}
-        ogImage={shareImage || undefined}
-        ogImageAlt={shareImage ? `${data.brandName} product image` : undefined}
-        ogImageWidth={shareDims?.width}
-        ogImageHeight={shareDims?.height}
-        twitterCard={shareImage ? 'summary_large_image' : 'summary'}
+        {...shareCardProps(
+          'implant',
+          `${data.brandName} implant profile on OrthoAndSpineTools. Hunt for the Best.`
+        )}
         jsonLd={jsonLd}
       />
 

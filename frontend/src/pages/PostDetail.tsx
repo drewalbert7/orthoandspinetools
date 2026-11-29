@@ -12,12 +12,11 @@ import ShareButton from '../components/ShareButton';
 import AuthorVerificationsInline from '../components/AuthorVerificationsInline';
 import PostPollBlock from '../components/PostPollBlock';
 import { DocumentMeta } from '../components/DocumentMeta';
+import { postShareCardKey, shareCardProps } from '../lib/ogCards';
 import {
   buildPostJsonLd,
-  defaultShareOgImageUrl,
   formatPostShareHeadline,
   postDescription,
-  postOgImage,
   SEO_DEFAULTS,
 } from '../lib/seo';
 import MarkdownContent from '../components/MarkdownContent';
@@ -136,12 +135,6 @@ const PostDetail: React.FC = () => {
 
   const postJsonLd = useMemo(() => (post ? buildPostJsonLd(post) : null), [post]);
   const metaDescription = useMemo(() => (post ? postDescription(post) : ''), [post]);
-  const primaryOgImage = useMemo(() => (post ? postOgImage(post) : undefined), [post]);
-  const shareOgImage = useMemo(
-    () => primaryOgImage ?? defaultShareOgImageUrl(),
-    [primaryOgImage]
-  );
-  const twitterCard = primaryOgImage ? 'summary_large_image' : 'summary';
   const shareArticleMeta = useMemo(() => {
     if (!post) return null;
     const authorName = post.author
@@ -153,11 +146,6 @@ const PostDetail: React.FC = () => {
       section: post.community?.name,
       authorName,
     };
-  }, [post]);
-  const ogImageAltText = useMemo(() => {
-    if (!post) return '';
-    const c = post.community?.name ? ` · o/${post.community.name}` : '';
-    return `Preview image for discussion: ${post.title}${c}`.slice(0, 200);
   }, [post]);
 
   // Create comment mutation with optimistic updates (Reddit-style)
@@ -466,6 +454,7 @@ const PostDetail: React.FC = () => {
           title="Post not found"
           description="This discussion may have been removed or the link is invalid."
           noIndex
+          {...shareCardProps('default')}
         />
         <div className="text-center py-12">
           <h1 className="text-2xl font-bold text-gray-900 mb-4">Post not found</h1>
@@ -486,12 +475,7 @@ const PostDetail: React.FC = () => {
         description={metaDescription || SEO_DEFAULTS.description}
         canonicalPath={`/post/${post.id}`}
         ogType="article"
-        ogImage={shareOgImage}
-        {...(primaryOgImage
-          ? { ogImageWidth: 1200, ogImageHeight: 630 }
-          : {})}
-        ogImageAlt={ogImageAltText || post.title}
-        twitterCard={twitterCard}
+        {...shareCardProps(postShareCardKey(post))}
         articleMeta={shareArticleMeta}
         jsonLd={postJsonLd}
       />

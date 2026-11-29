@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { DocumentMeta } from '../components/DocumentMeta';
+import { shareCardProps } from '../lib/ogCards';
 
 const NotFound: React.FC = () => {
   return (
@@ -9,6 +10,7 @@ const NotFound: React.FC = () => {
         title="Page Not Found"
         description="The page you're looking for doesn't exist on OrthoAndSpineTools."
         noIndex
+        {...shareCardProps('default')}
       />
       <div className="text-center max-w-md">
         <h1 className="text-6xl font-bold text-gray-300 mb-4">404</h1>

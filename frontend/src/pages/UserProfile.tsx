@@ -6,6 +6,7 @@ import { formatDistanceToNow } from 'date-fns';
 import MarkdownContent from '../components/MarkdownContent';
 import AuthorVerificationsInline from '../components/AuthorVerificationsInline';
 import { DocumentMeta } from '../components/DocumentMeta';
+import { shareCardProps } from '../lib/ogCards';
 import { navigateToPostFromFeedCardBackground } from '../lib/navigatePostFromFeedCard';
 import { buildUserProfileJsonLd } from '../lib/seo';
 
@@ -43,7 +44,7 @@ const UserProfile: React.FC = () => {
   if (profileError || !profile) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-12 text-center">
-        <DocumentMeta title="User not found" noIndex />
+        <DocumentMeta title="User not found" noIndex {...shareCardProps('default')} />
         <h1 className="text-xl font-bold text-gray-900 mb-2">User not found</h1>
         <p className="text-gray-600 mb-6">u/{username} does not exist or is unavailable.</p>
         <Link to="/" className="text-sm font-medium text-blue-600 hover:text-blue-800">
@@ -70,6 +71,7 @@ const UserProfile: React.FC = () => {
         }
         canonicalPath={`/user/${user.username}`}
         jsonLd={profileJsonLd}
+        {...shareCardProps('member', `u/${user.username} on OrthoAndSpineTools. Hunt for the Best.`)}
       />
 
       <div className="bg-white border border-gray-200 rounded-md p-3 sm:p-4 md:p-6 mb-3 sm:mb-4">

@@ -1,6 +1,15 @@
 import { cleanImplantSeoTitle } from './implantFda';
 import type { Request } from 'express';
 import {
+  absoluteCardUrl,
+  communityCardKey,
+  OG_CARD_ALT,
+  OG_IMAGE_HEIGHT,
+  OG_IMAGE_WIDTH,
+  postShareCardKey,
+  type OgCardKey,
+} from './ogCards';
+import {
   buildCommunityDiscussionJsonLd,
   buildHubCollectionJsonLd,
   buildPostDiscussionJsonLd,
@@ -20,6 +29,10 @@ export type OgPostPayload = {
   updatedAt: Date;
   author: { firstName: string | null; lastName: string | null; username: string };
   community: { name: string; slug: string } | null;
+  /** discussion, case_study, tool_review, and the rest of the post.type enum. */
+  type?: string | null;
+  /** Tag display names only. Used to choose a static card, never drawn onto it. */
+  tagNames?: string[] | null;
   attachments: Array<{
     mimeType: string | null;
     optimizedUrl: string | null;
@@ -146,7 +159,11 @@ function firstResolvedAttachmentUrl(
   return undefined;
 }
 
-/** First suitable raster image (or video poster) URL for Open Graph, absolute HTTPS. */
+/**
+ * First suitable raster attachment URL. Share cards must not use this:
+ * case photos and radiographs can contain PHI. Kept so callers can still
+ * detect an upload without placing it on a card.
+ */
 export function pickOgImage(origin: string, attachments: OgPostPayload['attachments']): string | undefined {
   for (const a of attachments) {
     const mime = (a.mimeType || '').toLowerCase();
@@ -166,23 +183,24 @@ export function pickOgImage(origin: string, attachments: OgPostPayload['attachme
 }
 
 export function defaultOgImage(origin: string): string {
-  return `${origin}/og-image.png`;
+  return absoluteCardUrl(origin, 'default');
 }
 
 export const DEFAULT_OG_IMAGE_WIDTH = 1200;
 export const DEFAULT_OG_IMAGE_HEIGHT = 630;
 
-export type OgPageKey = 'home' | 'cases' | 'startups' | 'popular' | 'maude' | 'implants';
+export type OgPageKey = 'home' | 'cases' | 'startups' | 'popular' | 'maude' | 'implants' | 'methodology';
 
 export const SHARE_PAGES: Record<
   OgPageKey,
-  { path: string; title: string; description: string; ogType: 'website' }
+  { path: string; title: string; description: string; ogType: 'website'; card: OgCardKey }
 > = {
   home: {
     path: '/',
     title: 'OrthoAndSpineTools: Hunt for the Best',
     description: OG_DEFAULT_DESCRIPTION,
     ogType: 'website',
+    card: 'home',
   },
   cases: {
     path: '/cases',
@@ -190,6 +208,7 @@ export const SHARE_PAGES: Record<
     description:
       'Case studies and surgical cases: orthopedic and spine discussions on OrthoAndSpineTools.',
     ogType: 'website',
+    card: 'cases',
   },
   startups: {
     path: '/startups',
@@ -197,12 +216,14 @@ export const SHARE_PAGES: Record<
     description:
       'Orthopedic and spine startup launches and product discussions across OrthoAndSpineTools communities.',
     ogType: 'website',
+    card: 'startups',
   },
   popular: {
     path: '/popular',
     title: 'Popular | OrthoAndSpineTools',
     description: 'Popular orthopedic and spine surgery posts across all communities on OrthoAndSpineTools.',
     ogType: 'website',
+    card: 'popular',
   },
   maude: {
     path: '/maude',
@@ -210,6 +231,7 @@ export const SHARE_PAGES: Record<
     description:
       'Daily FDA device adverse event report trends from openFDA / MAUDE: early signal charts for orthopedic and spine implants.',
     ogType: 'website',
+    card: 'maude',
   },
   implants: {
     path: '/implants',
@@ -217,6 +239,15 @@ export const SHARE_PAGES: Record<
     description:
       'Browse orthopedic implants with Directory Scores, product photos, surgical technique PDFs, and MAUDE signals on OrthoAndSpineTools.',
     ogType: 'website',
+    card: 'implants',
+  },
+  methodology: {
+    path: '/implants/methodology',
+    title: 'Directory Score Methodology | OrthoAndSpineTools',
+    description:
+      'How OrthoAndSpineTools calculates the Directory Score for implants: listing completeness, surgeon discussion, and the Reported safety signal (FDA MAUDE).',
+    ogType: 'website',
+    card: 'methodology',
   },
 };
 
@@ -228,21 +259,13 @@ type ShareImageMeta = {
   twitterCard: 'summary' | 'summary_large_image';
 };
 
-function shareImageMeta(origin: string, imageUrl: string | undefined, alt: string): ShareImageMeta {
-  const url = imageUrl || defaultOgImage(origin);
-  const isDefault = url.includes('/og-image.png') || url.includes('/brand-logo');
-  const isOgSized =
-    isDefault ||
-    /c_fill,w_1200,h_630/i.test(url) ||
-    /w=1200,h=630/i.test(url) ||
-    /\/image\/upload\//i.test(url) ||
-    /imagedelivery\.net/i.test(url);
+function cardImage(origin: string, key: OgCardKey, alt?: string): ShareImageMeta {
   return {
-    url,
-    width: isOgSized ? 1200 : undefined,
-    height: isOgSized ? 630 : undefined,
-    alt,
-    twitterCard: isOgSized ? 'summary_large_image' : 'summary',
+    url: absoluteCardUrl(origin, key),
+    width: OG_IMAGE_WIDTH,
+    height: OG_IMAGE_HEIGHT,
+    alt: alt?.trim() || OG_CARD_ALT[key],
+    twitterCard: 'summary_large_image',
   };
 }
 
@@ -281,6 +304,7 @@ ${dims}
 <meta name="twitter:title" content="${e(opts.headline)}">
 <meta name="twitter:description" content="${e(opts.description)}">
 <meta name="twitter:image" content="${e(opts.image.url)}">
+<meta name="twitter:image:alt" content="${e(opts.image.alt)}">
 <meta name="robots" content="${e(robots)}">
 ${opts.extraHead ?? ''}`;
 }
@@ -312,11 +336,12 @@ export function buildPostShareHtml(
   const canonical = `${origin}/post/${post.id}`;
   const headline = formatHeadline(post.title, post.community?.name);
   const description = buildOgMetaDescription(post);
-  const primaryImage = pickOgImage(origin, post.attachments);
-  const fallbackLogo = defaultOgImage(origin);
-  const ogImageAlt = `Preview image for discussion: ${post.title}${post.community?.name ? ` · o/${post.community.name}` : ''}`.slice(0, 200);
-  const ogImage = primaryImage ?? fallbackLogo;
-  const imageMeta = shareImageMeta(origin, ogImage, ogImageAlt);
+  const cardKey = postShareCardKey({
+    type: post.type,
+    tagNames: post.tagNames,
+    communitySlug: post.community?.slug,
+  });
+  const imageMeta = cardImage(origin, cardKey);
   const authorName = authorDisplayName(post.author);
   const published = post.createdAt.toISOString();
   const modified = post.updatedAt.toISOString();
@@ -336,12 +361,6 @@ export function buildPostShareHtml(
 <meta property="article:author" content="${e(authorName)}">
 ${jsonLdScriptTag(buildPostDiscussionJsonLd(post, origin, commentCount))}`;
 
-  const hero = primaryImage
-    ? `<figure style="margin:0 0 1.25rem;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;background:#f3f4f6">
-<img src="${e(primaryImage)}" alt="${e(ogImageAlt)}" width="1200" height="630" style="display:block;width:100%;height:auto;max-height:min(22rem,55vh);object-fit:cover" loading="lazy">
-</figure>`
-    : '';
-
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -357,12 +376,36 @@ ${shareMetaTags({
 <body style="margin:0;background:#f9fafb">
 <div style="max-width:42rem;margin:0 auto;padding:2rem 1.25rem 2.5rem;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:#111827">
 <p style="margin:0 0 1rem;font-size:0.75rem;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280">${e(OG_SITE_NAME)}</p>
-${hero}
 <h1 style="margin:0 0 0.75rem;font-size:1.375rem;font-weight:700;line-height:1.3;letter-spacing:-0.02em">${e(post.title)}</h1>
 <p style="margin:0 0 1rem;font-size:0.9375rem;line-height:1.65;color:#374151;border-left:3px solid #2563eb;padding:0.125rem 0 0.125rem 1rem">${e(excerptBody)}</p>
 <p style="margin:0 0 1.5rem;font-size:0.8125rem;color:#6b7280">${e(byline)}</p>
 <p style="margin:0"><a href="${e(canonical)}" style="display:inline-block;background:#1d4ed8;color:#fff;text-decoration:none;font-weight:600;font-size:0.9375rem;padding:0.65rem 1.35rem;border-radius:9999px">View full discussion</a></p>
 </div>
+</body>
+</html>`;
+}
+
+function buildNoIndexShareHtml(opts: {
+  origin: string;
+  canonical: string;
+  headline: string;
+  description: string;
+  bodyHtml: string;
+}): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+${shareMetaTags({
+  headline: opts.headline,
+  description: opts.description,
+  canonical: opts.canonical,
+  ogType: 'website',
+  image: cardImage(opts.origin, 'default'),
+  robots: 'noindex, nofollow',
+})}
+</head>
+<body style="font-family:system-ui,-apple-system,sans-serif;line-height:1.5;color:#1f2937;max-width:40rem;margin:2rem auto;padding:0 1rem">
+${opts.bodyHtml}
 </body>
 </html>`;
 }
@@ -373,30 +416,13 @@ export function buildNotFoundShareHtml(origin: string, id: string): string {
   const description =
     'This link may be invalid or the post was removed. Browse discussions on OrthoAndSpineTools.';
   const e = escapeHtml;
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${e(headline)}</title>
-<link rel="canonical" href="${e(canonical)}">
-<meta name="description" content="${e(description)}">
-<meta name="robots" content="noindex, nofollow">
-<meta property="og:title" content="${e(headline)}">
-<meta property="og:description" content="${e(description)}">
-<meta property="og:type" content="website">
-<meta property="og:url" content="${e(canonical)}">
-<meta property="og:site_name" content="${e(OG_SITE_NAME)}">
-<meta property="og:locale" content="en_US">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="${e(headline)}">
-<meta name="twitter:description" content="${e(description)}">
-</head>
-<body style="font-family:system-ui,-apple-system,sans-serif;line-height:1.5;color:#1f2937;max-width:40rem;margin:2rem auto;padding:0 1rem">
-<p>${e(description)}</p>
-<p><a href="${e(canonical)}">Go to home</a></p>
-</body>
-</html>`;
+  return buildNoIndexShareHtml({
+    origin,
+    canonical,
+    headline,
+    description,
+    bodyHtml: `<p>${e(description)}</p><p><a href="${e(origin)}/">Go to home</a></p>`,
+  });
 }
 
 export type OgCommunityPayload = {
@@ -420,13 +446,6 @@ export type OgUserPayload = {
   commentsCount: number;
 };
 
-function pickCommunityOgImage(origin: string, community: OgCommunityPayload): string {
-  const banner = community.bannerImage ? absolutizeMediaUrl(origin, community.bannerImage) : undefined;
-  const profile = community.profileImage ? absolutizeMediaUrl(origin, community.profileImage) : undefined;
-  const img = banner || profile;
-  return img ? preferredOgDeliveryUrl(img) : defaultOgImage(origin);
-}
-
 export function buildCommunityShareHtml(community: OgCommunityPayload, origin: string): string {
   const canonical = `${origin}/community/${community.slug}`;
   const headline = `o/${community.name} | ${OG_SITE_NAME}`;
@@ -436,11 +455,10 @@ export function buildCommunityShareHtml(community: OgCommunityPayload, origin: s
   const stats = `${community.memberCount.toLocaleString()} members · ${community.postCount.toLocaleString()} posts`;
   const description =
     descRaw.length > 240 ? `${descRaw.slice(0, 237).trimEnd()}…` : `${descRaw} · ${stats}`;
-  const ogImage = pickCommunityOgImage(origin, community);
-  const imageMeta = shareImageMeta(
+  const imageMeta = cardImage(
     origin,
-    ogImage,
-    `o/${community.name} community on ${OG_SITE_NAME}`
+    communityCardKey(community.slug),
+    `o/${community.name} on ${OG_SITE_NAME}. Hunt for the Best.`
   );
   const e = escapeHtml;
   const body = community.description?.trim()
@@ -474,7 +492,7 @@ ${shareMetaTags({
 export function buildPageShareHtml(pageKey: OgPageKey, origin: string): string {
   const page = SHARE_PAGES[pageKey];
   const canonical = page.path === '/' ? `${origin}/` : `${origin}${page.path}`;
-  const imageMeta = shareImageMeta(origin, defaultOgImage(origin), `${OG_SITE_NAME}: Hunt for the Best`);
+  const imageMeta = cardImage(origin, page.card);
   const e = escapeHtml;
   const body =
     pageKey === 'home'
@@ -511,14 +529,13 @@ export function buildCommunityNotFoundShareHtml(origin: string, slug: string): s
   const headline = `Community not found | ${OG_SITE_NAME}`;
   const description = 'This community does not exist or is unavailable on OrthoAndSpineTools.';
   const e = escapeHtml;
-  return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>${e(headline)}</title>
-<meta name="robots" content="noindex, nofollow">
-<meta property="og:title" content="${e(headline)}">
-<meta property="og:description" content="${e(description)}">
-<meta property="og:type" content="website">
-<meta property="og:url" content="${e(canonical)}">
-</head><body><p>${e(description)}</p></body></html>`;
+  return buildNoIndexShareHtml({
+    origin,
+    canonical,
+    headline,
+    description,
+    bodyHtml: `<p>${e(description)}</p>`,
+  });
 }
 
 export function buildUserShareHtml(user: OgUserPayload, origin: string): string {
@@ -533,17 +550,14 @@ export function buildUserShareHtml(user: OgUserPayload, origin: string): string 
   descriptionParts.push(stats);
   let description = descriptionParts.join(' · ');
   if (description.length > 300) description = `${description.slice(0, 297).trimEnd()}…`;
-  const ogImage = user.profileImage
-    ? preferredOgDeliveryUrl(absolutizeMediaUrl(origin, user.profileImage) || defaultOgImage(origin))
-    : defaultOgImage(origin);
-  const imageMeta = shareImageMeta(
+  const imageMeta = cardImage(
     origin,
-    ogImage,
-    `${displayName} (@${user.username}) on ${OG_SITE_NAME}`
+    'member',
+    `u/${user.username} on ${OG_SITE_NAME}. Hunt for the Best.`
   );
   const e = escapeHtml;
   const profileMeta = `<meta property="profile:username" content="${e(user.username)}">
-${jsonLdScriptTag(buildUserProfileJsonLd(user, origin))}`;
+${jsonLdScriptTag(buildUserProfileJsonLd({ ...user, profileImage: null }, origin))}`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -576,14 +590,13 @@ export function buildUserNotFoundShareHtml(origin: string, username: string): st
   const headline = `User not found | ${OG_SITE_NAME}`;
   const description = 'This user profile does not exist or is unavailable on OrthoAndSpineTools.';
   const e = escapeHtml;
-  return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>${e(headline)}</title>
-<meta name="robots" content="noindex, nofollow">
-<meta property="og:title" content="${e(headline)}">
-<meta property="og:description" content="${e(description)}">
-<meta property="og:type" content="website">
-<meta property="og:url" content="${e(canonical)}">
-</head><body><p>${e(description)}</p></body></html>`;
+  return buildNoIndexShareHtml({
+    origin,
+    canonical,
+    headline,
+    description,
+    bodyHtml: `<p>${e(description)}</p>`,
+  });
 }
 
 export type OgImplantPayload = {
@@ -638,10 +651,12 @@ export function buildImplantShareHtml(implant: OgImplantPayload, origin: string)
     ? absolutizeMediaUrl(origin, implant.productImageUrl)
     : undefined;
   const primaryImage = rawImage ? preferredOgDeliveryUrl(rawImage) : undefined;
-  const ogImage = primaryImage || defaultOgImage(origin);
-  const ogImageAlt =
-    (implant.productImageAlt || `${implant.brandName} product image`).slice(0, 200);
-  const imageMeta = shareImageMeta(origin, ogImage, ogImageAlt);
+  const imageMeta = cardImage(
+    origin,
+    'implant',
+    `${implant.brandName} implant profile on ${OG_SITE_NAME}. Hunt for the Best.`
+  );
+  const productAlt = (implant.productImageAlt || `${implant.brandName} product image`).slice(0, 200);
   const e = escapeHtml;
   const deviceClassLabel = implant.deviceClass.replace(/_/g, ' ');
   const byline = [
@@ -663,7 +678,7 @@ export function buildImplantShareHtml(implant: OgImplantPayload, origin: string)
     name: implant.brandName,
     description: description,
     url: canonical,
-    image: ogImage,
+    image: primaryImage || imageMeta.url,
     manufacturer: implant.company
       ? { '@type': 'Organization', name: implant.company }
       : undefined,
@@ -671,7 +686,7 @@ export function buildImplantShareHtml(implant: OgImplantPayload, origin: string)
 
   const hero = primaryImage
     ? `<figure style="margin:0 0 1.25rem;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;background:#fff">
-<img src="${e(primaryImage)}" alt="${e(ogImageAlt)}" width="1200" height="630" style="display:block;width:100%;height:auto;max-height:min(22rem,55vh);object-fit:contain;padding:0.75rem" loading="lazy">
+<img src="${e(primaryImage)}" alt="${e(productAlt)}" width="1200" height="630" style="display:block;width:100%;height:auto;max-height:min(22rem,55vh);object-fit:contain;padding:0.75rem" loading="lazy">
 </figure>`
     : '';
 
@@ -707,17 +722,11 @@ export function buildImplantNotFoundShareHtml(origin: string, slug: string): str
   const description =
     'This implant listing does not exist or is not published. Browse the Implant Directory on OrthoAndSpineTools.';
   const e = escapeHtml;
-  return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>${e(headline)}</title>
-<meta name="robots" content="noindex, nofollow">
-<meta property="og:title" content="${e(headline)}">
-<meta property="og:description" content="${e(description)}">
-<meta property="og:type" content="website">
-<meta property="og:url" content="${e(canonical)}">
-<meta property="og:site_name" content="${e(OG_SITE_NAME)}">
-<meta name="twitter:card" content="summary">
-</head><body style="font-family:system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem">
-<p>${e(description)}</p>
-<p><a href="${e(origin)}/implants">Implant Directory</a></p>
-</body></html>`;
+  return buildNoIndexShareHtml({
+    origin,
+    canonical,
+    headline,
+    description,
+    bodyHtml: `<p>${e(description)}</p><p><a href="${e(origin)}/implants">Implant Directory</a></p>`,
+  });
 }
