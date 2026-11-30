@@ -18,6 +18,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { DocumentMeta } from '../components/DocumentMeta';
+import { shareCardProps } from '../lib/ogCards';
 import { buildHubCollectionJsonLd } from '../lib/seo';
 import {
   apiService,
@@ -1574,6 +1575,7 @@ const MaudeTrends: React.FC = () => {
         description="FDA openFDA / MAUDE adverse-event trends by orthopedic specialty: top implant brands and multi-year cumulative report growth."
         canonicalPath="/maude"
         jsonLd={hubJsonLd}
+        {...shareCardProps('maude')}
       />
 
       <div className="mb-4 border border-gray-200 bg-white p-3 sm:p-4">

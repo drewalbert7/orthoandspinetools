@@ -11,6 +11,7 @@ import AuthorVerificationsInline from '../components/AuthorVerificationsInline';
 import MarkdownContent from '../components/MarkdownContent';
 import FeedPostCard from '../components/FeedPostCard';
 import { DocumentMeta } from '../components/DocumentMeta';
+import { communityCardKey, shareCardProps } from '../lib/ogCards';
 import { buildCommunityJsonLd, SEO_DEFAULTS, stripToPlainText } from '../lib/seo';
 import { navigateToPostFromFeedCardBackground } from '../lib/navigatePostFromFeedCard';
 import CommunityModeratorList from '../components/CommunityModeratorList';
@@ -143,6 +144,7 @@ const CommunityPage: React.FC = () => {
           title="Community not found"
           description="The requested community does not exist or is unavailable."
           noIndex
+          {...shareCardProps('default')}
         />
         <h1 className="text-xl font-bold text-gray-900 mb-2">Community not found</h1>
         <p className="text-gray-600 mb-6">o/{slug} does not exist or is unavailable.</p>
@@ -162,7 +164,10 @@ const CommunityPage: React.FC = () => {
         title={`o/${community.name}`}
         description={communityMetaDescription}
         canonicalPath={`/community/${slug}`}
-        ogImage={community.bannerImage || community.profileImage}
+        {...shareCardProps(
+          communityCardKey(community.slug),
+          `o/${community.name} on OrthoAndSpineTools. Hunt for the Best.`
+        )}
         jsonLd={communityJsonLd}
       />
       <div className="flex flex-col lg:flex-row gap-4 lg:gap-6 lg:items-start">

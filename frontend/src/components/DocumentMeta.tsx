@@ -1,5 +1,8 @@
 import { useLayoutEffect } from 'react';
+import { OG_CARD_ALT, OG_CARD_PATH, OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH } from '../lib/ogCards';
 import { SEO_DEFAULTS, absoluteUrl } from '../lib/seo';
+
+const SHELL_IMAGE_ALT = OG_CARD_ALT.home;
 
 export type ArticleMetaFields = {
   publishedTime?: string;
@@ -103,25 +106,26 @@ export function DocumentMeta({
         : absoluteUrl('/');
     upsertMeta('property', 'og:url', pageUrl);
 
-    if (ogImage) {
-      upsertMeta('property', 'og:image', ogImage);
-      if (/^https:\/\//i.test(ogImage)) {
-        upsertMeta('property', 'og:image:secure_url', ogImage);
-      } else {
-        removeMeta('property', 'og:image:secure_url');
-      }
+    const resolvedImage = ogImage?.trim() || absoluteUrl(OG_CARD_PATH.home);
+    const resolvedAlt = ogImageAlt?.trim() || SHELL_IMAGE_ALT;
+    const branded =
+      /\/og\/[a-z0-9-]+\.png(?:$|\?|#)/i.test(resolvedImage) ||
+      /\/og-image\.png(?:$|\?|#)/i.test(resolvedImage);
+    const width =
+      typeof ogImageWidth === 'number' ? ogImageWidth : branded ? OG_IMAGE_WIDTH : undefined;
+    const height =
+      typeof ogImageHeight === 'number' ? ogImageHeight : branded ? OG_IMAGE_HEIGHT : undefined;
+
+    upsertMeta('property', 'og:image', resolvedImage);
+    if (/^https:\/\//i.test(resolvedImage)) {
+      upsertMeta('property', 'og:image:secure_url', resolvedImage);
     } else {
-      removeMeta('property', 'og:image');
       removeMeta('property', 'og:image:secure_url');
     }
-
-    if (ogImage && ogImageAlt?.trim()) {
-      upsertMeta('property', 'og:image:alt', ogImageAlt.trim());
-    }
-
-    if (ogImage && typeof ogImageWidth === 'number' && typeof ogImageHeight === 'number') {
-      upsertMeta('property', 'og:image:width', String(ogImageWidth));
-      upsertMeta('property', 'og:image:height', String(ogImageHeight));
+    upsertMeta('property', 'og:image:alt', resolvedAlt);
+    if (typeof width === 'number' && typeof height === 'number') {
+      upsertMeta('property', 'og:image:width', String(width));
+      upsertMeta('property', 'og:image:height', String(height));
     } else {
       removeMeta('property', 'og:image:width');
       removeMeta('property', 'og:image:height');
@@ -140,16 +144,12 @@ export function DocumentMeta({
       upsertMeta('property', 'article:author', articleMeta.authorName.trim());
     }
 
-    const card =
-      twitterCard ?? (ogImage ? 'summary_large_image' : 'summary');
+    const card = twitterCard ?? 'summary_large_image';
     upsertMeta('name', 'twitter:card', card);
     upsertMeta('name', 'twitter:title', fullTitle);
     upsertMeta('name', 'twitter:description', desc);
-    if (ogImage) {
-      upsertMeta('name', 'twitter:image', ogImage);
-    } else {
-      removeMeta('name', 'twitter:image');
-    }
+    upsertMeta('name', 'twitter:image', resolvedImage);
+    upsertMeta('name', 'twitter:image:alt', resolvedAlt);
 
     if (noIndex) {
       upsertMeta('name', 'robots', 'noindex, nofollow');
@@ -183,10 +183,25 @@ export function DocumentMeta({
       clearOptionalShareMeta();
       document.title = SEO_DEFAULTS.title;
       upsertMeta('name', 'description', SEO_DEFAULTS.description);
-      removeMeta('property', 'og:image');
-      removeMeta('property', 'og:image:secure_url');
-      removeMeta('name', 'twitter:image');
+      upsertMeta('property', 'og:title', SEO_DEFAULTS.title);
+      upsertMeta('property', 'og:description', SEO_DEFAULTS.description);
+      upsertMeta('property', 'og:type', 'website');
+      upsertMeta('property', 'og:url', absoluteUrl('/'));
+      upsertMeta('property', 'og:site_name', SEO_DEFAULTS.siteName);
+      const shellImage = absoluteUrl(OG_CARD_PATH.home);
+      upsertMeta('property', 'og:image', shellImage);
+      upsertMeta('property', 'og:image:secure_url', shellImage);
+      upsertMeta('property', 'og:image:alt', SHELL_IMAGE_ALT);
+      upsertMeta('property', 'og:image:width', String(OG_IMAGE_WIDTH));
+      upsertMeta('property', 'og:image:height', String(OG_IMAGE_HEIGHT));
+      upsertMeta('name', 'twitter:card', 'summary_large_image');
+      upsertMeta('name', 'twitter:title', SEO_DEFAULTS.title);
+      upsertMeta('name', 'twitter:description', SEO_DEFAULTS.description);
+      upsertMeta('name', 'twitter:image', shellImage);
+      upsertMeta('name', 'twitter:image:alt', SHELL_IMAGE_ALT);
       upsertMeta('name', 'robots', 'index, follow');
+      const canonical = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+      if (canonical) canonical.setAttribute('href', absoluteUrl('/'));
       document.getElementById(scriptId)?.remove();
     };
   }, [
