@@ -1650,7 +1650,7 @@ class ApiService {
   async getPublicStats(): Promise<PublicSiteStats> {
     try {
       const response = await api.get('/analytics/stats');
-      // Prefer nested data; also accept OC-style flat JSON.
+      // Canonical payload is { success, data }. Also accept a legacy flat body.
       return (response.data?.data || response.data) as PublicSiteStats;
     } catch (error: any) {
       throw new Error(error.response?.data?.message || 'Failed to fetch site stats');

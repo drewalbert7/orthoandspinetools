@@ -43,6 +43,31 @@
       "_comment": "Legacy URL: nginx 301 (prod) or SPA redirect (CI) to /implants/methodology"
     },
     {
+      "path": "/stats",
+      "expectedStatus": 200,
+      "expectedTitleSubstring": "Stats",
+      "checkImages": false,
+      "checkOverflow": true
+    },
+    {
+      "path": "/analytics",
+      "expectedStatus": 200,
+      "expectedFinalPath": "/stats",
+      "expectedTitleSubstring": "Stats",
+      "checkImages": false,
+      "checkOverflow": false,
+      "_comment": "Guessed URL: nginx 301 (prod) or SPA redirect to /stats"
+    },
+    {
+      "path": "/analytics/",
+      "expectedStatus": 200,
+      "expectedFinalPath": "/stats",
+      "expectedTitleSubstring": "Stats",
+      "checkImages": false,
+      "checkOverflow": false,
+      "_comment": "Trailing-slash guessed URL: nginx 301 (prod) or SPA redirect to /stats"
+    },
+    {
       "path": "/sitemap.xml",
       "expectedStatus": 200,
       "expectedContentType": "xml",

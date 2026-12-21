@@ -211,6 +211,13 @@ jobs:
                       proxy_set_header Connection "";
                   }
 
+                  location = /analytics {
+                      return 301 /stats;
+                  }
+                  location = /analytics/ {
+                      return 301 /stats;
+                  }
+
                   location / {
                       proxy_pass http://frontend;
                       proxy_http_version 1.1;

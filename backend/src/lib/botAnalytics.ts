@@ -5,6 +5,14 @@ import {
   type BotCategory,
   type BotClassification,
 } from './botClassify';
+import { isScannerProbePath } from './botPathFilter';
+import {
+  filterDisplayBotPaths,
+  filterDisplayBotRecent,
+  headlineBotFamilies,
+  headlineByCategory,
+  scannerHitTotal,
+} from './botStatsAggregate';
 
 const RECENT_LIMIT = 40;
 
@@ -27,6 +35,7 @@ export type BotHitInput = {
 /** Persist one bot hit (family/path/daily/recent). Safe to call from API or log tailer. */
 export async function recordBotHit(input: BotHitInput): Promise<void> {
   const { classification, path } = input;
+  if (isScannerProbePath(path)) return;
   const at = input.at ?? new Date();
   const day = startOfUtcDay(at);
   const { family, category } = classification;
@@ -103,6 +112,7 @@ export async function recordBotHitsBatch(
   const recent: typeof hits = [];
 
   for (const hit of hits) {
+    if (isScannerProbePath(hit.path)) continue;
     const day = startOfUtcDay(hit.at);
     const dayKey = day.toISOString().slice(0, 10);
     const isHeadline = isHeadlineBotCategory(hit.category);
@@ -195,47 +205,48 @@ export async function recordBotHitsBatch(
 export async function buildBotAnalytics() {
   const todayStart = startOfUtcDay(new Date());
   const weekStart = daysAgoUtc(6);
+  const monthStart = daysAgoUtc(29);
 
   const [
     bots,
     paths,
-    dailyWeek,
-    dailyFamilyWeek,
+    dailyMonth,
+    dailyFamilyMonth,
     recent,
     state,
   ] = await Promise.all([
     prisma.analyticsBot.findMany({ orderBy: { views: 'desc' } }),
-    prisma.analyticsBotPath.findMany({ orderBy: { views: 'desc' }, take: 25 }),
+    prisma.analyticsBotPath.findMany({ orderBy: { views: 'desc' }, take: 400 }),
     prisma.analyticsBotDaily.findMany({
-      where: { day: { gte: weekStart } },
+      where: { day: { gte: monthStart } },
       orderBy: { day: 'asc' },
     }),
     prisma.analyticsBotDailyFamily.findMany({
-      where: { day: { gte: weekStart } },
+      where: { day: { gte: monthStart } },
     }),
     prisma.analyticsBotRecent.findMany({
       orderBy: { createdAt: 'desc' },
-      take: 20,
+      take: 80,
     }),
     prisma.analyticsBotState.findUnique({ where: { key: 'log_cursor' } }),
   ]);
 
-  const headlineBots = bots.filter((b) => isHeadlineBotCategory(b.category as BotCategory));
+  const familyRows = bots.map((b) => ({ family: b.family, category: b.category, views: b.views }));
+  const headlineBots = headlineBotFamilies(familyRows);
   const hits = headlineBots.reduce((s, b) => s + b.views, 0);
+  const scannerHits = scannerHitTotal(familyRows);
 
-  const todayRow = dailyWeek.find((d) => d.day.getTime() === todayStart.getTime());
+  const dailyWeek = dailyMonth.filter((d) => d.day.getTime() >= weekStart.getTime());
+  const todayRow = dailyMonth.find((d) => d.day.getTime() === todayStart.getTime());
   const hitsToday = todayRow?.views ?? 0;
   const hits7d = dailyWeek.reduce((s, d) => s + d.views, 0);
+  const hits30d = dailyMonth.reduce((s, d) => s + d.views, 0);
   const aiAgent7d = dailyWeek.reduce((s, d) => s + d.aiAgent, 0);
   const aiCrawl7d = dailyWeek.reduce((s, d) => s + d.aiCrawl, 0);
+  const aiAgent30d = dailyMonth.reduce((s, d) => s + d.aiAgent, 0);
+  const aiCrawl30d = dailyMonth.reduce((s, d) => s + d.aiCrawl, 0);
 
-  const byCategoryMap = new Map<string, number>();
-  for (const b of bots) {
-    byCategoryMap.set(b.category, (byCategoryMap.get(b.category) || 0) + b.views);
-  }
-  const byCategory = [...byCategoryMap.entries()]
-    .map(([category, views]) => ({ category, views }))
-    .sort((a, b) => b.views - a.views);
+  const byCategory = headlineByCategory(familyRows);
 
   const topFamilies = headlineBots.slice(0, 15).map((b) => ({
     family: b.family,
@@ -243,8 +254,12 @@ export async function buildBotAnalytics() {
     views: b.views,
   }));
 
-  const topPaths = paths.map((p) => ({ path: p.path, views: p.views }));
+  const topPaths = filterDisplayBotPaths(
+    paths.map((p) => ({ path: p.path, views: p.views })),
+    25
+  );
 
+  const dailyFamilyWeek = dailyFamilyMonth.filter((row) => row.day.getTime() >= weekStart.getTime());
   const aiFamilyViews = new Map<string, number>();
   for (const row of dailyFamilyWeek) {
     const bot = bots.find((b) => b.family === row.family);
@@ -264,18 +279,25 @@ export async function buildBotAnalytics() {
     hits,
     hitsToday,
     hits7d,
+    hits30d,
     aiAgent7d,
     aiCrawl7d,
+    aiAgent30d,
+    aiCrawl30d,
+    scannerHits,
     byCategory,
     topFamilies,
     topPaths,
     aiFamilies7d,
-    recent: recent.map((r) => ({
-      family: r.family,
-      category: r.category,
-      path: r.path,
-      at: r.createdAt.toISOString(),
-    })),
+    recent: filterDisplayBotRecent(
+      recent.map((r) => ({
+        family: r.family,
+        category: r.category,
+        path: r.path,
+        at: r.createdAt.toISOString(),
+      })),
+      20
+    ),
     source: state?.backfilledAt
       ? `nginx access log (backfilled ${state.backfilledAt.toISOString()})`
       : 'nginx access log + beacon',

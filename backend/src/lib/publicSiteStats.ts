@@ -1,5 +1,6 @@
 import { prisma } from './prisma';
 import { buildBotAnalytics } from './botAnalytics';
+import { rollupFamilyWindow } from './botStatsAggregate';
 import {
   botFamilyToProduct,
   classifyLlmReferrer,
@@ -194,8 +195,11 @@ export async function buildPublicSiteStats() {
   ]);
 
   // Enrich bot families with category for product rollup
-  const botMeta = await prisma.analyticsBot.findMany({ select: { family: true, category: true } });
+  const botMeta = await prisma.analyticsBot.findMany({
+    select: { family: true, category: true, views: true },
+  });
   const familyCat = new Map(botMeta.map((b) => [b.family, b.category]));
+  const familyRows = botMeta.map((b) => ({ family: b.family, category: b.category, views: b.views }));
 
   const peak = await peakInSeries(series);
   const daysOnAir = series.length || 1;
@@ -286,6 +290,27 @@ export async function buildPublicSiteStats() {
       .sort((a, b) => b.bots - a.bots);
   }
 
+  const window1d = rollupFamilyWindow({
+    bots: familyRows,
+    dailyFamily: botDailyFamily,
+    since: todayStart,
+  });
+  const window7d = rollupFamilyWindow({
+    bots: familyRows,
+    dailyFamily: botDailyFamily,
+    since: weekStart,
+  });
+  const window30d = rollupFamilyWindow({
+    bots: familyRows,
+    dailyFamily: botDailyFamily,
+    since: monthStart,
+  });
+  const windowAll = rollupFamilyWindow({
+    bots: familyRows,
+    dailyFamily: botDailyFamily,
+    since: null,
+  });
+
   const botWindows = {
     '1d': {
       label: 'Today',
@@ -293,8 +318,8 @@ export async function buildPublicSiteStats() {
       aiAgent: 0,
       aiCrawl: 0,
       botsByVendor: botsByVendorSince(todayStart),
-      byCategory: bots.byCategory,
-      topFamilies: bots.topFamilies,
+      byCategory: window1d.byCategory,
+      topFamilies: window1d.topFamilies,
     },
     '7d': {
       label: '7 days',
@@ -302,18 +327,18 @@ export async function buildPublicSiteStats() {
       aiAgent: bots.aiAgent7d,
       aiCrawl: bots.aiCrawl7d,
       botsByVendor: botsByVendorSince(weekStart),
-      byCategory: bots.byCategory,
-      topFamilies: bots.topFamilies,
+      byCategory: window7d.byCategory,
+      topFamilies: window7d.topFamilies,
       topAiFamilies: bots.aiFamilies7d,
     },
     '30d': {
       label: '30 days',
-      hits: bots.hits7d, // best-effort until we store 30d daily rollup headlines
-      aiAgent: bots.aiAgent7d,
-      aiCrawl: bots.aiCrawl7d,
+      hits: bots.hits30d,
+      aiAgent: bots.aiAgent30d,
+      aiCrawl: bots.aiCrawl30d,
       botsByVendor: botsByVendorSince(monthStart),
-      byCategory: bots.byCategory,
-      topFamilies: bots.topFamilies,
+      byCategory: window30d.byCategory,
+      topFamilies: window30d.topFamilies,
     },
     all: {
       label: 'All time',
@@ -321,8 +346,8 @@ export async function buildPublicSiteStats() {
       aiAgent: bots.byCategory.find((c) => c.category === 'ai_agent')?.views ?? 0,
       aiCrawl: bots.byCategory.find((c) => c.category === 'ai_crawl')?.views ?? 0,
       botsByVendor: botsByVendorSince(null),
-      byCategory: bots.byCategory,
-      topFamilies: bots.topFamilies,
+      byCategory: windowAll.byCategory,
+      topFamilies: windowAll.topFamilies,
     },
   };
 
@@ -398,7 +423,18 @@ export async function buildPublicSiteStats() {
       humansFromChatAllTime: llmWindows.all.humans,
     },
     bots: {
-      ...bots,
+      hits: bots.hits,
+      hitsToday: bots.hitsToday,
+      hits7d: bots.hits7d,
+      hits30d: bots.hits30d,
+      aiAgent7d: bots.aiAgent7d,
+      aiCrawl7d: bots.aiCrawl7d,
+      scannerHits: bots.scannerHits,
+      byCategory: bots.byCategory,
+      topFamilies: bots.topFamilies,
+      topPaths: bots.topPaths,
+      aiFamilies7d: bots.aiFamilies7d,
+      source: bots.source,
       hitsAll: bots.hits,
       aiAgentAll: bots.byCategory.find((c) => c.category === 'ai_agent')?.views ?? 0,
       aiCrawlAll: bots.byCategory.find((c) => c.category === 'ai_crawl')?.views ?? 0,

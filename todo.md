@@ -82,6 +82,7 @@ See `AGENTS.md` and `.cursor/rules/analytics-durability.mdc` for full details. K
 | Status 2026-10-25 (#18, #19, #20) | #19 squash-merged a81267f. #18 squash-merged e213455; scripts-only `git pull --ff-only` on the server (no deploy, no build). #20 conflicts with main after the squash merge; its content is ported into Restore follow-up 2 | Done; #20 can be closed |
 | [#23](https://github.com/drewalbert7/orthoandspinetools/pull/23) | Live backend is `backend/package.json` (Docker build context `./backend`). sharp 0.33.5 to 0.35.5, multer 2.0.2 to 2.5.0. `imageOptimize.ts` imports `FitEnum` because sharp 0.35 ESM types dropped the `sharp` namespace. `backend/Dockerfile` base image `node:18-alpine` to `node:20-alpine` because sharp 0.35 requires Node >= 20.9.0. Upload size limits unchanged. Not merged, not deployed. | Open |
 | [#22](https://github.com/drewalbert7/orthoandspinetools/pull/22) | Tunnel real IP include + 100 MB video upload cap: tracked `nginx/realip-tunnel.conf` (set_real_ip_from 172.18.0.1, CF-Connecting-IP) included from nginx.conf and mounted read-only in docker-compose.prod.yml; video uploads capped at 100 MB (Cloudflare body limit) in nginx, multer, upload security and CreatePost, multer LIMIT_FILE_SIZE returns 413. Deploy: nginx recreate + backend and frontend rebuild (tell SEC before the frontend build, ~2 min outage on the 2GB host); then SEC removes the server-only nginx/ssl/realip-tunnel.conf | Open, not merged or deployed |
+| Analytics /stats polish | `/analytics` and `/analytics/` 301 to `/stats` in nginx plus SPA Navigate. `/api/analytics/stats` returns `{ success, data }` only. Scanner probe paths skipped at ingest and hidden from bot top paths/recent. Headline `byCategory` excludes scanners so category sums match hits. Windowed bot category/family rollups use the selected range; 30d hits use 30d daily totals. `nginx.conf` is touched (prod bind mount: force-recreate nginx). No analytics table rewrite or backfill reset. Not merged, not deployed. | Open |
 
 ---
 
@@ -168,6 +169,7 @@ See `AGENTS.md` and `.cursor/rules/analytics-durability.mdc` for full details. K
 | **Seeded FDA numbers were wrong** | Migration 20261016030000 wrote K073633 (a Stryker microdebrider) for Solera, K122752 (a drug screen dipstick) for INFINITY and P050010 (ProDisc-L) for prodisc C. Check every FDA number against api.fda.gov before writing it; blank beats a guess |
 | **sharp 0.35 needs Node 20.9+** | sharp 0.35.5 does not load on Node 18. `backend/Dockerfile` (backend and bot-analytics) is `node:20-alpine`. Do not move that image back to `node:18-alpine` or authenticated image optimization will fail at startup. |
 | **OG card pngs are cached for a year** | `nginx.conf` marks png responses `Cache-Control: public, immutable` with `expires 1y`. Replace a card by shipping a new URL (`scripts/generate-og-cards.mjs`), not by overwriting the same path. Do not put case photos, radiographs, or other uploads on `og:image`. |
+| **nginx.conf is a single-file bind mount** | Production mounts `./nginx/nginx.conf` into the nginx container. A redirect or location change does not take effect until nginx is force-recreated. After backend/frontend recreate, still run `docker compose -f docker-compose.prod.yml up -d --force-recreate nginx`. Do not wipe analytics tables or reset `analytics_bot_state` to hide historical scanner rows; display filters and future ingest skips are enough. |
 
 ---
 
@@ -405,8 +407,8 @@ docker compose -f docker-compose.prod.yml exec backend npm run backfill-case-pos
 
 ---
 
-**Last Updated:** Oct 17, 2026
-**Status:** Live - Playwright pre-deploy checks; Directory Score v2; MAUDE facets; Cloudflare Images+Stream
+**Last Updated:** Dec 21, 2026
+**Status:** Live - Playwright pre-deploy checks; Directory Score v2; MAUDE facets; Cloudflare Images+Stream. Analytics /stats polish PR open, not merged or deployed.
 
 ### Original TODO.md (verbatim, pre-restructure 2026-10-16)
 
