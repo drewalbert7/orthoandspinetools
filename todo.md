@@ -195,6 +195,11 @@ See `AGENTS.md` and `.cursor/rules/analytics-durability.mdc` for full details. K
 
 This section preserves all historical content from previous todo.md versions. Nothing is deleted.
 
+### Status archive (moved 2026-12-21)
+
+**Last Updated:** Oct 17, 2026
+**Status:** Live - Playwright pre-deploy checks; Directory Score v2; MAUDE facets; Cloudflare Images+Stream
+
 ### In Progress Archive
 
 Rows moved out of section 3 once merged (verbatim).
