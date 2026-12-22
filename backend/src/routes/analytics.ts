@@ -13,6 +13,7 @@ import { classifyBot } from '../lib/botClassify';
 import { recordBotHit } from '../lib/botAnalytics';
 import { lookupCountryCode } from '../lib/analyticsGeo';
 import { buildGlobePayload, buildPublicSiteStats } from '../lib/publicSiteStats';
+import { wrapPublicStatsPayload } from '../lib/publicStatsPayload';
 
 const router = Router();
 
@@ -85,8 +86,7 @@ router.get(
   asyncHandler(async (_req: Request, res: Response) => {
     const data = await buildPublicSiteStats();
     res.setHeader('Cache-Control', 'public, max-age=20');
-    // OC-compatible flat payload (and success wrapper for our clients).
-    res.json({ success: true, data, ...data });
+    res.json(wrapPublicStatsPayload(data));
   })
 );
 

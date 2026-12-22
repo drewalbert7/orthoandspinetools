@@ -16,6 +16,7 @@ import zlib from 'zlib';
 import { prisma } from '../lib/prisma';
 import { classifyBot, type BotCategory } from '../lib/botClassify';
 import { recordBotHitsBatch } from '../lib/botAnalytics';
+import { normalizeBotPath, shouldSkipBotIngestPath } from '../lib/botPathFilter';
 
 const STATE_KEY = 'log_cursor';
 const ACCESS_LOG = (process.env.SITE_ACCESS_LOG || '').trim();
@@ -34,9 +35,6 @@ const IGNORE_IPS = new Set(
   ].map((ip) => ip.toLowerCase())
 );
 
-const STATIC_EXT =
-  /\.(?:css|js|mjs|map|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|eot|mp4|webm|mp3|wav|pdf)(?:\?|#|$)/i;
-
 const COMBINED_RE =
   /^(\S+) \S+ \S+ \[([^\]]+)\] "(\S+)\s+([^"]*?)\s*(?:HTTP\/[\d.]+)?" (\d{3}) (\S+) "([^"]*)" "([^"]*)"/;
 
@@ -54,20 +52,12 @@ function log(...args: unknown[]) {
 }
 
 function shouldSkipPath(rawPath: string): boolean {
-  let p = rawPath.split('?')[0] || '/';
-  if (!p.startsWith('/')) p = `/${p}`;
-  if (p.startsWith('/api/analytics')) return true;
-  if (STATIC_EXT.test(p)) return true;
-  // Keep robots.txt, sitemap, llms.txt, .md twins
-  return false;
+  // Keep robots.txt, sitemap, llms.txt, .md twins. Drop scanner probes.
+  return shouldSkipBotIngestPath(rawPath);
 }
 
 function normalizePath(rawPath: string): string {
-  let p = rawPath.split('?')[0] || '/';
-  if (!p.startsWith('/')) p = `/${p}`;
-  if (p.length > 512) p = p.slice(0, 512);
-  if (p !== '/' && p.endsWith('/')) p = p.slice(0, -1);
-  return p;
+  return normalizeBotPath(rawPath);
 }
 
 function parseNginxTime(local: string): Date | null {

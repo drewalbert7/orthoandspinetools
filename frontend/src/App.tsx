@@ -131,6 +131,8 @@ function App() {
                     <Route path="/implants/:slug" element={<ImplantDetail />} />
                     <Route path="/maude" element={<MaudeTrends />} />
                     <Route path="/stats" element={<Stats />} />
+                    <Route path="/analytics" element={<Navigate to="/stats" replace />} />
+                    <Route path="/analytics/" element={<Navigate to="/stats" replace />} />
                     <Route path="/search" element={<Search />} />
                     <Route path="/login" element={<LoginForm />} />
                     <Route path="/forgot-password" element={<ForgotPassword />} />
